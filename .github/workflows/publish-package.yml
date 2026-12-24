@@ -1,0 +1,64 @@
+name: Publish package
+on:
+  push:
+    paths:
+      - '.github/workflows/publish-package.yml'
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Extract clean package
+        run: |
+          set -euo pipefail
+          test -f arisan-stellar-publish.tar.gz
+          rm -rf /tmp/pkg && mkdir -p /tmp/pkg
+          tar -xzf arisan-stellar-publish.tar.gz -C /tmp/pkg
+          src=/tmp/pkg
+          if [ ! -f "$src/README.md" ]; then
+            inner=$(find /tmp/pkg -mindepth 2 -maxdepth 2 -name README.md | head -1)
+            test -n "$inner"
+            src=$(dirname "$inner")
+          fi
+          echo "Package root: $src"
+          find "$src" -type f | sed "s#^$src/##" | sort
+          if find "$src" \( -iname 'SUBMISSION*' -o -iname '*secret*' -o -name '.keys.json' -o -name '.env' -o -name 'node_modules' \) | grep -q .; then
+            echo 'Forbidden file in package' >&2
+            find "$src" \( -iname 'SUBMISSION*' -o -iname '*secret*' -o -name '.keys.json' -o -name '.env' -o -name 'node_modules' \) >&2
+            exit 1
+          fi
+          grep -qi 'How to run' "$src/README.md"
+          if [ -f .github/workflows/pages.yml ]; then cp .github/workflows/pages.yml /tmp/pages.yml; fi
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name arisan-stellar-publish.tar.gz -exec rm -rf {} +
+          cp -a "$src"/. .
+          rm -f arisan-stellar-publish.tar.gz .github/workflows/publish-package.yml
+          if [ ! -f .github/workflows/pages.yml ] && [ -f /tmp/pages.yml ]; then
+            mkdir -p .github/workflows
+            cp /tmp/pages.yml .github/workflows/pages.yml
+          fi
+          grep -qi 'How to run' README.md
+      - name: Install and test
+      
+        run: |
+          set -euo pipefail
+          npm ci
+          npm test
+          rm -rf node_modules
+      - name: Commit clean tree
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git status --short
+          if git ls-files | grep -Ei '(^|/)SUBMISSION|(^|/)\.keys\.json$|(^|/)\.env$|secret|node_modules|publish-package\.yml|arisan-stellar-publish\.tar\.gz'; then
+            echo 'Forbidden file in final tree' >&2
+            exit 1
+          fi
+          git commit -m 'Update Arisan Stellar clean package'
+          git push
