@@ -1,0 +1,31 @@
+name: publish-temp
+on:
+  push:
+    paths:
+      - "arisan-stellar-publish.tar.gz"
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract clean package and commit
+        run: |
+          set -euo pipefail
+          test -f arisan-stellar-publish.tar.gz
+          tar -tzf arisan-stellar-publish.tar.gz
+          if tar -tzf arisan-stellar-publish.tar.gz | grep -E '(^|/)(SUBMISSION\.md|\.keys\.json|\.env)$'; then echo 'Forbidden file in package'; exit 1; fi
+          rm -rf /tmp/pkg && mkdir -p /tmp/pkg
+          tar -xzf arisan-stellar-publish.tar.gz -C /tmp/pkg
+          test -f /tmp/pkg/arisan-stellar-publish/README.md
+          test -f /tmp/pkg/arisan-stellar-publish/docs/ledger-simulator.png
+          test ! -e /tmp/pkg/arisan-stellar-publish/SUBMISSION.md
+          cp -a /tmp/pkg/arisan-stellar-publish/. .
+          rm -f SUBMISSION.md arisan-stellar-publish.tar.gz .github/workflows/publish-temp.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "Update README, add ledger screenshot, remove submission draft"
+          git push
