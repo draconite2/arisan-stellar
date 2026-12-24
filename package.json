@@ -6,7 +6,8 @@
   "scripts": {
     "demo": "node scripts/demo-round.js",
     "demo:full": "node scripts/demo-full-cycle.js",
-    "test": "node --test"
+    "test": "node --test",
+    "demo:judge": "npm test && npm run demo:full"
   },
   "keywords": [
     "stellar",

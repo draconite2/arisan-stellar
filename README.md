@@ -15,7 +15,9 @@
 |---|---|
 | Full cycle | 3 members × 10 XLM × 3 rounds; each member received the 30 XLM pot exactly once |
 | Escrow | `GB4NOKECGU5XTK27VSBKDSK4ZZLPQ26664N6EJZQHGZ5GADQDHBYXXVG` (3-of-4 multisig, master key weight 0) |
-| Payout txs | r1 `a1ee906f…d9e7` · r2 `31fd6503…4a8` · r3 `ecc3e8db…e41e` (full hashes below) |
+| Contract ID | None — classic Stellar multisig escrow account, not a Soroban contract |
+| Create / lock txs | [create `4cf43afa236a3364bf6989ab50f91d31116869d5b22dad6d78ca663f50d40405`](https://stellar.expert/explorer/testnet/tx/4cf43afa236a3364bf6989ab50f91d31116869d5b22dad6d78ca663f50d40405) · [lock `923a59539f78505f137edae85e2dcfefd363a4903b2d889a97581e51fb5b1a9e`](https://stellar.expert/explorer/testnet/tx/923a59539f78505f137edae85e2dcfefd363a4903b2d889a97581e51fb5b1a9e) |
+| Payout txs | [r1 `a1ee906fd324806719c0dba87fdbdc6f5d7c7a06056e0400c49988b18b17d9e7`](https://stellar.expert/explorer/testnet/tx/a1ee906fd324806719c0dba87fdbdc6f5d7c7a06056e0400c49988b18b17d9e7) · [r2 `31fd6503cc554984398c56b8f0a9e872a2a09eb5d182ab24c0924eb7b7cae4a8`](https://stellar.expert/explorer/testnet/tx/31fd6503cc554984398c56b8f0a9e872a2a09eb5d182ab24c0924eb7b7cae4a8) · [r3 `ecc3e8db4e2a04424b3de28267fe524fa2daa4e5cf752adeb321deabea88941e`](https://stellar.expert/explorer/testnet/tx/ecc3e8db4e2a04424b3de28267fe524fa2daa4e5cf752adeb321deabea88941e) |
 | Guards verified live | Early payout, double payout, and out-of-cycle round all rejected before submission |
 | Tests | **24 unit tests passing** (`npm test`), including Musyawarah Mode |
 | Explorer | https://stellar.expert/explorer/testnet/account/GB4NOKECGU5XTK27VSBKDSK4ZZLPQ26664N6EJZQHGZ5GADQDHBYXXVG |
@@ -37,6 +39,25 @@
    sets rejected), signed-consent forgery/replay rejection, majority
    refund plan, payout-anomaly detection, Horizon pagination, and
    integer-stroop money (no float comparisons).
+
+## How to run
+
+Prerequisite: Node.js 18 or newer. No wallet, secret, fee, or mainnet
+funds are required; the demo uses Stellar testnet and Friendbot.
+
+Clone and run the complete judge demo with one command:
+
+```bash
+git clone https://github.com/draconite2/arisan-stellar.git && cd arisan-stellar && npm ci && npm run demo:judge
+```
+
+Expected result: 24 offline tests pass, then a fresh 3-member testnet
+group completes all 3 rounds. The output prints a new escrow address,
+create/lock/payout tx hashes, three guard checks rejected, and
+`complete=true`. It writes local testnet keys to `.keys.json`
+(gitignored) and overwrites `demo-full-cycle-state.json`.
+
+Offline only: `npm ci && npm test`
 
 ## Try to break it
 
