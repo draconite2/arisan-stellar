@@ -17,8 +17,62 @@
 | Escrow | `GB4NOKECGU5XTK27VSBKDSK4ZZLPQ26664N6EJZQHGZ5GADQDHBYXXVG` (3-of-4 multisig, master key weight 0) |
 | Payout txs | r1 `a1ee906f…d9e7` · r2 `31fd6503…4a8` · r3 `ecc3e8db…e41e` (full hashes below) |
 | Guards verified live | Early payout, double payout, and out-of-cycle round all rejected before submission |
-| Tests | **15 unit tests passing** (`npm test`), including Musyawarah Mode |
+| Tests | **24 unit tests passing** (`npm test`), including Musyawarah Mode |
 | Explorer | https://stellar.expert/explorer/testnet/account/GB4NOKECGU5XTK27VSBKDSK4ZZLPQ26664N6EJZQHGZ5GADQDHBYXXVG |
+
+
+## Judge path (60 seconds, no wallet, no secret)
+
+1. Open the live demo above. You should see group ArisanRT05, the written
+   charter (akad) + SHA-256 digest, round 1 paid 30 XLM, rounds 2–3 open,
+   and the musyawarah swap simulator.
+2. In the simulator, pick the last member as requester and tick consents:
+   approval requires requester + current recipient + majority. This web
+   simulator is unsigned; the proof-grade path is ed25519-signed consent
+   (`signSwapConsent` / `verifySwapConsents`, tested).
+3. Open the full-cycle escrow on the explorer: 3 rounds, each member
+   received the 30 XLM pot exactly once, master key weight 0.
+4. Run `npm test` — 24 offline tests, including: unsigned payout XDR with
+   unique-signer majority verification (duplicate/unknown/short signer
+   sets rejected), signed-consent forgery/replay rejection, majority
+   refund plan, payout-anomaly detection, Horizon pagination, and
+   integer-stroop money (no float comparisons).
+
+## Try to break it
+
+- **Pay early / pay twice / pay after a refund** — `assertCanPayout`
+  refuses all three from Horizon memo state before any tx is built.
+- **Drain with a minority** — invite validation rejects sub-majority
+  thresholds; `verifyEscrowSignatures` rejects duplicate, unknown, or
+  short signer sets on the payout/refund XDR.
+- **Forge a swap consent** — signatures bind escrow, charter digest,
+  round, requester, current recipient, and reason; another member's
+  signature, or one for a different reason, does not count.
+- **Sneak a payout to the wrong address/amount** — it still blocks a
+  second payout (no "correction" double-spend) and is flagged as an
+  anomaly in `summarizeRounds` and on the ledger page.
+- **Hide history past 200 records** — ledger reads follow Horizon
+  pagination to exhaustion for both payments and transactions.
+- **Float-round a contribution** — all comparisons are integer stroops;
+  sub-stroop amounts are rejected, partial top-ups are exact.
+
+## Limits (honest)
+
+- Testnet only, seeded demo members, no real users/funds/traction claimed.
+- Classic multisig, not a Soroban contract: payout/refund/swap need human
+  majority signatures — slower than contract automation, and a majority
+  colluding together can still move the pot (that is the trust model:
+  social collateral, made explicit). No admin key exists (master weight 0).
+- Swap consent is verified in-app (ed25519) and enforced by the multisig
+  payout signatures; it is not an on-chain state transition, and the web
+  simulator's checkboxes are unsigned simulation only.
+- A member who received early and then stops contributing cannot be
+  slashed — there is no collateral. The charter's remedy is
+  pause-and-mediate, plus majority refund of the stuck round; that is a
+  deliberate no-debt/no-collateral trade-off, not a solved default.
+- No in-browser signing, fiat on/off-ramp, KYC, notifications service,
+  yield, or credit scoring. Roadmap: Soroban escrow, passkey smart
+  accounts, sponsored fees, SEP-24 anchor pilot, audit before real funds.
 
 ## The differentiator: swap the turn, don't create a loan
 
@@ -74,8 +128,11 @@ already do — **musyawarah** (deliberation):
 | Reputation | Portable on-chain credit score | None — social collateral stays social; no score farming |
 | Rules | In contract parameters | Written charter in invite + digest members can compare |
 | Late payment | Bond slashed, score −30 | Grace period + reminder; payout blocked until fully funded |
+| Urgent-need approval | Circle creator alone approves loans (their stated limitation) | Majority of members must consent + co-sign |
 | Wallet UX | Contract calls | Any Stellar wallet; SEP-7 prefilled payment request |
 | Honest trade-off | Automated enforcement | Payout/swap need human majority signatures — slower, but no admin, no contract risk, works with every wallet today |
+
+OrbitAjo claims above checked against their public README on 24 Dec 2026 (2% loan fee, collateral slash, −30 score, creator-only loan approval, portable score).
 
 We do not claim to out-automate a Soroban escrow. The claim is narrower and
 specific: **for Indonesian arisan, the binding constraint is agreement
@@ -102,6 +159,17 @@ Guards, checked against Horizon before any transaction is submitted:
   paid their full share for the round (partial top-ups are allowed).
 - Payments from non-members, or to anywhere but the escrow, never count as
   contributions.
+- **No payout after refund** — a stuck round can be majority-refunded
+  (`planRefund` / `refundRound`, memo `arisan:r<round>:refund`, exactly
+  each contributor's un-refunded amount); once any refund is on-chain,
+  payout and further contributions for that round are refused.
+- **Unsigned XDR first** — `buildUnsignedPayoutTx` / `buildUnsignedRefundTx`
+  produce XDR co-signers review and sign in their own wallets;
+  `verifyEscrowSignatures` requires unique known signers >= majority
+  threshold with valid ed25519 signatures before submission.
+- **Public keys only** — `createGroup({ organizerSigner, memberPublicKeys })`
+  rejects member keypairs; the escrow key locks itself (master weight 0)
+  and is discarded, never returned or stored.
 
 ## Join by invite
 
@@ -146,7 +214,7 @@ passkey smart accounts / sponsored fees) is roadmap, not a claim.
 
 ```bash
 npm install
-npm test          # 15 offline unit tests: rounds, guards, invite, Musyawarah Mode
+npm test          # 24 offline unit tests: rounds, guards, invite, Musyawarah Mode, signed consent, refund, pagination
 npm run demo      # funds testnet accounts, creates a group, runs round 1
 npm run demo:full # fresh group, full 3-round cycle + live guard checks
 ```
@@ -186,7 +254,7 @@ redirects to `web/` while preserving the `#invite=...` hash.
   v2 with SHA-256 digest, majority-consented emergency turn swaps (no debt,
   no fee), due-date/grace schedule with reminder-only late policy, SEP-7
   contribution payment requests, paste-ready group-chat reminders, and a
-  swap simulator + charter card on the ledger page. 15 unit tests passing;
+  swap simulator + charter card on the ledger page. 24 unit tests passing;
   full-cycle Horizon state re-verified live (3 rounds paid, 30 XLM each).
 - 24 Dec 2026: **public repo + live demo published** —
   repo https://github.com/draconite2/arisan-stellar ·
@@ -194,7 +262,13 @@ redirects to `web/` while preserving the `#invite=...` hash.
   round-1 demo group from Horizon; charter, digest, SEP-7 link, reminder,
   and swap simulator on the page). Clean package: no `.keys.json`, no
   `node_modules`, no submission draft.
-- Next: DoraHacks submission 28–29 Dec 2026
+- 24 Dec 2026: **P0/P1 hardening** — unsigned payout/refund XDR with
+  unique-signer majority verification, createGroup public-keys-only,
+  ed25519-signed musyawarah consent, majority refund for stuck cycles,
+  Horizon pagination, integer-stroop money, exact contribution top-ups,
+  payout-anomaly surfacing (library + web), majority-threshold invite
+  validation. 24 unit tests passing.
+- Next: DoraHacks submission 27–28 Dec 2026
   (deadline 30 Dec 2026 03:00 WIB). Demo video optional.
 
 Testnet only — no real funds.

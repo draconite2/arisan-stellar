@@ -6,12 +6,13 @@
 // only review and sign in their own wallet. No seed ever touches this app.
 // Spec: https://developers.stellar.org/docs/build/apps/wallet/sep7
 import { assertRoundInCycle } from "./rounds.js";
+import { contributionStroops, stroopsToXlm } from "./money.js";
 
 export function contributionPaymentUri(group, round) {
   assertRoundInCycle(group, round);
   const params = new URLSearchParams({
     destination: group.escrow,
-    amount: String(group.contributionXlm),
+    amount: stroopsToXlm(contributionStroops(group)),
     memo: `arisan:r${round}:contrib`,
     memo_type: "MEMO_TEXT",
     msg: `${group.name} putaran ${round}`,

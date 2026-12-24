@@ -24,11 +24,10 @@ for (const n of names) {
 
 console.log("\nCreating arisan group 'Arisan RT 05' (escrow + multisig lock)...");
 const group = await createGroup({
-  organizer: people.organizer,
-  members: [people.sari, people.budi, people.rina],
+  organizerSigner: people.organizer,
+  memberPublicKeys: [people.sari, people.budi, people.rina].map((k) => k.publicKey()),
   contributionXlm: 10,
   name: "ArisanRT05",
-  onEscrow: (kp) => { saved.escrow = kp.secret(); saveKeys(); },
 });
 console.log(`  escrow: ${group.escrow}`);
 console.log(`  threshold: ${group.threshold}-of-4 signers`);

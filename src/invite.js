@@ -16,6 +16,7 @@
 // a group-chat invite link, not a password.
 import * as StellarSdk from "@stellar/stellar-sdk";
 import { validateCharter } from "./musyawarah.js";
+import { xlmToStroops } from "./money.js";
 
 export const INVITE_PREFIX = "arisan1.";
 
@@ -52,6 +53,9 @@ export function validateGroupParams(params) {
   if (members.includes(escrow) || organizer === escrow) {
     throw new Error("invite escrow must differ from organizer and members");
   }
+  if (members.includes(organizer)) {
+    throw new Error("invite organizer must not also be a member (signer set would double-count)");
+  }
   if (!Array.isArray(rotation) || rotation.length !== members.length ||
       new Set(rotation).size !== members.length ||
       !rotation.every((k) => members.includes(k))) {
@@ -61,9 +65,15 @@ export function validateGroupParams(params) {
       contributionXlm <= 0 || contributionXlm > 1_000_000) {
     throw new Error("invite contributionXlm must be a positive number");
   }
+  try { xlmToStroops(contributionXlm); } catch {
+    throw new Error("invite contributionXlm must be representable in stroops (max 7 decimals)");
+  }
   const signers = members.length + 1; // organizer + members
-  if (!Number.isInteger(threshold) || threshold < 1 || threshold > signers) {
-    throw new Error(`invite threshold must be an integer in 1..${signers}`);
+  const majority = Math.floor(signers / 2) + 1;
+  if (!Number.isInteger(threshold) || threshold < majority || threshold > signers) {
+    throw new Error(
+      `invite threshold must be a majority of the ${signers} signers (${majority}..${signers}); ` +
+      `a sub-majority threshold would let a minority drain the pot`);
   }
   return { name, escrow, organizer, members: [...members], rotation: [...rotation],
            contributionXlm, threshold, charter };
@@ -95,4 +105,9 @@ export function decodeInvite(input) {
 export function inviteLink(baseUrl, group) {
   const base = baseUrl.split("#")[0];
   return `${base}#invite=${encodeInvite(group)}`;
+}
+
+// Majority threshold for a signer set of organizer + members.
+export function majorityThreshold(memberCount) {
+  return Math.floor((memberCount + 1) / 2) + 1;
 }

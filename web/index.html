@@ -50,7 +50,7 @@
     Urutan, nominal, tanggal, atau kebijakan berubah = digest berubah.</p>
     <h3>Simulasi tukar giliran darurat (musyawarah)</h3>
     <p class="sub">Pilih anggota yang butuh giliran lebih awal dan centang persetujuan.
-    Syarat: pemohon + penerima giliran ini + mayoritas anggota. Hasilnya pratinjau link
+    Syarat: pemohon + penerima giliran ini + mayoritas anggota. Ini simulasi tanpa tanda tangan (bukan bukti persetujuan; bukti sah = consent ed25519 bertanda tangan tiap anggota). Hasilnya pratinjau link
     undangan baru; payout tetap butuh tanda tangan mayoritas escrow.</p>
     <label>Pemohon <select id="swap-requester"></select></label>
     <label>Alasan <select id="swap-reason">
@@ -120,8 +120,10 @@ function decodeInvite(input){
       new Set(p.rotation).size !== p.members.length || !p.rotation.every(k => p.members.includes(k)))
     throw new Error("Urutan giliran harus memuat tiap anggota tepat sekali.");
   if (typeof p.contributionXlm !== "number" || !(p.contributionXlm > 0)) throw new Error("Nominal setoran tidak valid.");
-  if (!Number.isInteger(p.threshold) || p.threshold < 1 || p.threshold > p.members.length + 1)
-    throw new Error("Threshold multisig tidak valid.");
+  const signers = p.members.length + 1, majority = Math.floor(signers/2) + 1;
+  if (!Number.isInteger(p.threshold) || p.threshold < majority || p.threshold > signers)
+    throw new Error("Threshold multisig harus mayoritas dari " + signers + " signer (" + majority + ".." + signers + ").");
+  if (p.members.includes(p.organizer)) throw new Error("Organizer tidak boleh juga anggota (signer dobel).");
   return p;
 }
 function encodeInvite(g){
@@ -132,25 +134,56 @@ function encodeInvite(g){
   return "arisan1." + btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 }
 
-// --- Round summarising (mirrors src/rounds.js) ---
+// --- Round summarising (mirrors src/rounds.js; integer stroops) ---
+const toStroops = amount => {
+  const m = /^(\d+)(?:\.(\d{1,7}))?$/.exec(String(amount).trim());
+  return m ? BigInt(m[1]) * 10000000n + BigInt((m[2] || "").padEnd(7, "0") || "0") : null;
+};
+const dueStroops = g => toStroops(g.contributionXlm.toFixed(7));
 function summarize(entries, g){
+  const due = dueStroops(g), potStroops = due * BigInt(g.members.length);
   const rounds = g.members.map((_, i) => ({ round:i+1, recipient:g.rotation[i],
-    pot:g.contributionXlm * g.members.length, contribs:[], paidBy:new Set(), totals:{}, payout:null }));
+    pot:g.contributionXlm * g.members.length, contribs:[], paidBy:new Set(),
+    totalsStroops:{}, payout:null, extraPayouts:[], refunds:[], anomalies:[] }));
   const other = [];
   for (const e of entries){
-    const m = /^arisan:r(\d+):(contrib|payout)$/.exec(e.memo || "");
+    const m = /^arisan:r(\d+):(contrib|payout|refund)$/.exec(e.memo || "");
     const r = m && rounds[Number(m[1]) - 1];
-    if (r && m[2] === "contrib" && e.to === g.escrow && g.members.includes(e.from)){
+    const stroops = toStroops(e.amount);
+    if (r && m[2] === "contrib" && e.to === g.escrow && g.members.includes(e.from) && stroops){
       r.contribs.push(e);
-      r.totals[e.from] = (r.totals[e.from] || 0) + Number(e.amount);
-      if (r.totals[e.from] >= g.contributionXlm) r.paidBy.add(e.from);
-    } else if (r && m[2] === "payout" && e.from === g.escrow && !r.payout){
-      r.payout = e;
+      r.totalsStroops[e.from] = (r.totalsStroops[e.from] || 0n) + stroops;
+      if (r.totalsStroops[e.from] >= due) r.paidBy.add(e.from);
+    } else if (r && m[2] === "refund" && e.from === g.escrow){
+      r.refunds.push(e);
+      if (!g.members.includes(e.to)) r.anomalies.push("Refund ke bukan anggota: " + e.to);
+    } else if (r && m[2] === "payout" && e.from === g.escrow){
+      if (!r.payout){
+        r.payout = e;
+        if (e.to !== r.recipient) r.anomalies.push("Payout ke alamat yang bukan penerima giliran (" + e.to + ").");
+        if (stroops !== potStroops) r.anomalies.push("Nominal payout " + e.amount + " XLM tidak sama dengan pot.");
+      } else {
+        r.extraPayouts.push(e);
+        r.anomalies.push("Payout ekstra bermemo payout terdeteksi (tx " + String(e.tx).slice(0,8) + "…).");
+      }
     } else other.push(e);
   }
-  for (const r of rounds)
+  for (const r of rounds){
+    if (r.payout && r.refunds.length) r.anomalies.push("Putaran ini punya payout DAN refund — periksa sebelum lanjut.");
     r.status = r.payout ? "paid" : r.paidBy.size === g.members.length ? "ready" : "collecting";
+  }
   return { rounds, other };
+}
+async function fetchAllPages(firstUrl){
+  const records = []; let url = firstUrl;
+  for (let page = 0; page < 100 && url; page++){
+    const body = await fetch(url).then(r => r.json());
+    const recs = body._embedded?.records || [];
+    records.push(...recs);
+    const next = body._links?.next?.href;
+    url = recs.length > 0 && next && next !== url ? next : null;
+  }
+  return records;
 }
 
 let currentGroup = null, currentRounds = [];
@@ -222,16 +255,16 @@ async function load(group){
   document.getElementById("invite-link").value = group.viewOnly ? ""
     : location.origin + location.pathname + "#invite=" + encodeInvite(group);
 
-  const [acct, payments, txs] = await Promise.all([
+  const [acct, paymentRecords, txRecords] = await Promise.all([
     fetch(`${HORIZON}/accounts/${group.escrow}`).then(r => r.json()),
-    fetch(`${HORIZON}/accounts/${group.escrow}/payments?order=asc&limit=200`).then(r => r.json()),
-    fetch(`${HORIZON}/accounts/${group.escrow}/transactions?order=asc&limit=200`).then(r => r.json()),
+    fetchAllPages(`${HORIZON}/accounts/${group.escrow}/payments?order=asc&limit=200`),
+    fetchAllPages(`${HORIZON}/accounts/${group.escrow}/transactions?order=asc&limit=200`),
   ]);
   const native = (acct.balances || []).find(b => b.asset_type === "native");
   document.getElementById("pot").textContent = native ? fmt(native.balance) : "?";
-  const memoByTx = new Map((txs._embedded?.records || [])
+  const memoByTx = new Map(txRecords
     .map(t => [t.hash, t.memo_type === "text" ? t.memo : null]));
-  const entries = (payments._embedded?.records || [])
+  const entries = paymentRecords
     .filter(r => r.type === "payment" || r.type === "create_account")
     .map(r => ({ tx:r.transaction_hash, from:r.from || r.funder, to:r.to || r.account,
       amount:r.amount || r.starting_balance, memo:memoByTx.get(r.transaction_hash) ?? null, at:r.created_at }));
@@ -280,7 +313,10 @@ async function load(group){
       ${group.members.filter(m => !r.paidBy.has(m)).map(m =>
         `<tr><td>Belum setor</td><td>${short(m)}</td><td>escrow</td><td>${fmt(group.contributionXlm)}</td><td>—</td></tr>`).join("")}
       ${r.payout ? `<tr><td><b>Payout keluar</b></td><td>escrow</td><td>${short(r.payout.to)}</td><td><b>${fmt(r.payout.amount)}</b></td><td>${txLink(r.payout.tx)}</td></tr>` : ""}
+      ${r.extraPayouts.map(e => `<tr><td class="err">Payout ekstra ⚠️</td><td>escrow</td><td>${short(e.to)}</td><td>${fmt(e.amount)}</td><td>${txLink(e.tx)}</td></tr>`).join("")}
+      ${r.refunds.map(e => `<tr><td>Refund</td><td>escrow</td><td>${short(e.to)}</td><td>${fmt(e.amount)}</td><td>${txLink(e.tx)}</td></tr>`).join("")}
       </tbody></table>
+      ${r.anomalies.length ? `<p class="err">⚠️ Anomali: ${r.anomalies.map(esc).join(" ")}</p>` : ""}
     </div>`).join("");
   if (other.length) html += `<div class="card"><h2>Transaksi lain</h2>
     <table><thead><tr><th>Memo</th><th>Dari</th><th>Ke</th><th>XLM</th><th>Tx</th></tr></thead><tbody>

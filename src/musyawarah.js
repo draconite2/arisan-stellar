@@ -13,6 +13,7 @@
 //   3. a due-date/grace schedule with reminder-only late policy (no fines);
 //   4. polite, paste-ready group-chat reminders naming amount, memo, dates.
 import { createHash } from "node:crypto";
+import * as StellarSdk from "@stellar/stellar-sdk";
 
 export const REASON_CATEGORIES = ["medical", "school", "funeral", "livelihood", "other"];
 
@@ -82,10 +83,58 @@ export function requiredConsents(group) {
   return Math.floor(group.members.length / 2) + 1;
 }
 
+
+// --- Authenticated (ed25519-signed) swap consent ---------------------------
+// Plain public-key lists are only a simulator: anyone can type anyone
+// else's key into a checkbox. A consent that counts as proof is a
+// signature, by the member's own Stellar key, over a canonical message
+// binding the group (escrow + charter digest), round, requester, current
+// recipient, and reason. Signatures are verified against the member
+// public keys in the invite; the app never needs a member's secret —
+// members sign in their own wallet/tooling and share the signature.
+export function swapConsentMessage(group, { round, requester, reasonCategory }) {
+  const currentRecipient = group.rotation[round - 1];
+  return [
+    "arisan-stellar:emergency-swap-consent:v1",
+    `escrow:${group.escrow}`,
+    `charterDigest:${charterDigest(group)}`,
+    `round:${round}`,
+    `requester:${requester}`,
+    `currentRecipient:${currentRecipient}`,
+    `reason:${reasonCategory}`,
+  ].join("\n");
+}
+
+// Sign a consent with the member's own keypair (their device/wallet only).
+// Returns { signer, signature } with base64 signature, ready to share.
+export function signSwapConsent(keypair, group, proposalParams) {
+  const message = swapConsentMessage(group, proposalParams);
+  const signature = keypair.sign(Buffer.from(message, "utf8"));
+  return { signer: keypair.publicKey(), signature: Buffer.from(signature).toString("base64") };
+}
+
+// Verify signed consents; returns the set of member public keys whose
+// signature is valid for exactly this swap. Invalid, duplicate, and
+// non-member signatures are ignored (never counted).
+export function verifySwapConsents(group, proposalParams, signedConsents = []) {
+  const message = Buffer.from(swapConsentMessage(group, proposalParams), "utf8");
+  const verified = new Set();
+  for (const entry of signedConsents || []) {
+    if (!entry || typeof entry.signer !== "string" || typeof entry.signature !== "string") continue;
+    if (!group.members.includes(entry.signer) || verified.has(entry.signer)) continue;
+    try {
+      const kp = StellarSdk.Keypair.fromPublicKey(entry.signer);
+      const sig = Buffer.from(entry.signature, "base64");
+      if (sig.length === 64 && kp.verify(message, sig)) verified.add(entry.signer);
+    } catch { /* malformed signature/key: not counted */ }
+  }
+  return verified;
+}
+
 // Propose swapping the current round's recipient with a later member who
 // has an urgent need. Consent must include both affected members and reach
 // a majority of all members — the same majority that must co-sign payout.
-export function proposeEmergencySwap(rounds, group, { round, requester, reasonCategory, consents = [] }) {
+export function proposeEmergencySwap(rounds, group, { round, requester, reasonCategory, consents = [], signedConsents = null }) {
   const charter = validateCharter(group.charter);
   if (charter.swapPolicy === "no-swaps") {
     throw new Error("this group's charter forbids turn swaps (swapPolicy: no-swaps)");
@@ -109,7 +158,12 @@ export function proposeEmergencySwap(rounds, group, { round, requester, reasonCa
   if (requesterRound < round) {
     throw new Error("requester already received the pot in an earlier round; swaps only move a later turn earlier");
   }
-  const consentSet = new Set(consents.filter((k) => group.members.includes(k)));
+  // Signed consents, when supplied, are the only ones that count; the
+  // plain list is an unsigned simulation and is labelled as such.
+  const consentMode = signedConsents ? "signed" : "unsigned-simulation";
+  const consentSet = signedConsents
+    ? verifySwapConsents(group, { round, requester, reasonCategory }, signedConsents)
+    : new Set(consents.filter((k) => group.members.includes(k)));
   const required = requiredConsents(group);
   const missingConsents = group.members.filter((m) => !consentSet.has(m));
   const approved =
@@ -122,6 +176,8 @@ export function proposeEmergencySwap(rounds, group, { round, requester, reasonCa
     requesterOriginalRound: requesterRound,
     reasonCategory,
     consents: [...consentSet],
+    consentMode,
+    signedConsents: signedConsents ? [...signedConsents] : null,
     requiredConsents: required,
     missingConsents,
     approved,
@@ -133,7 +189,20 @@ export function proposeEmergencySwap(rounds, group, { round, requester, reasonCa
 // Apply an approved swap: exchange the two rotation slots. Everyone still
 // receives exactly once; the returned audit record is what the group shares
 // alongside the new invite link (whose charter digest will differ).
-export function applyEmergencySwap(group, proposal) {
+export function applyEmergencySwap(group, proposal, { requireSigned = false } = {}) {
+  if (requireSigned && proposal?.consentMode !== "signed") {
+    throw new Error("this swap requires ed25519-signed consents; unsigned simulation consent is not proof");
+  }
+  if (proposal?.consentMode === "signed") {
+    const verified = verifySwapConsents(group,
+      { round: proposal.round, requester: proposal.requester, reasonCategory: proposal.reasonCategory },
+      proposal.signedConsents);
+    const required = requiredConsents(group);
+    if (!verified.has(proposal.requester) || !verified.has(proposal.currentRecipient) ||
+        verified.size < required) {
+      throw new Error("signed consents no longer verify for this swap; refusing to apply");
+    }
+  }
   if (!proposal?.approved) {
     throw new Error(
       `emergency swap needs majority consent (${proposal?.requiredConsents ?? "?"} members, ` +
@@ -155,6 +224,7 @@ export function applyEmergencySwap(group, proposal) {
       displacedToRound: proposal.requesterOriginalRound,
       reasonCategory: proposal.reasonCategory,
       consents: proposal.consents,
+      consentMode: proposal.consentMode || "unsigned-simulation",
       debtCreated: false,
       feeXlm: 0,
       charterDigestBefore: charterDigest(group),
