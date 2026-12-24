@@ -1,0 +1,42 @@
+name: publish-package
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Extract clean package, test, and commit
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/pkg
+          tar -xzf arisan-stellar-publish.tar.gz -C /tmp/pkg
+          src=/tmp/pkg
+          entries=$(find /tmp/pkg -mindepth 1 -maxdepth 1)
+          count=$(printf '%s\n' "$entries" | grep -c . || true)
+          if [ "$count" -eq 1 ] && [ -d "$entries" ]; then src="$entries"; fi
+          echo "Package contents:"
+          find "$src" -type f | sort
+          if find "$src" \( -iname 'SUBMISSION*' -o -name '.keys.json' -o -name 'node_modules' -o -iname '*secret*' \) | grep -q .; then
+            echo "Forbidden file found in package" >&2
+            find "$src" \( -iname 'SUBMISSION*' -o -name '.keys.json' -o -name 'node_modules' -o -iname '*secret*' \) >&2
+            exit 1
+          fi
+          cp -a "$src"/. .
+          rm -f arisan-stellar-publish.tar.gz
+          rm -f .github/workflows/publish-package.yml
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          npm test
+          rm -rf node_modules
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git diff --cached --stat
+          git commit -m "P0-P1 hardening: unsigned XDR, ed25519 consent, refund, stroops"
+          git push
