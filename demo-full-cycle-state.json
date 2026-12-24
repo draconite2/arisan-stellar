@@ -1,0 +1,92 @@
+{
+  "group": {
+    "name": "ArisanRT05",
+    "escrow": "GB4NOKECGU5XTK27VSBKDSK4ZZLPQ26664N6EJZQHGZ5GADQDHBYXXVG",
+    "organizer": "GCVT25CONJFGCX26R4F47QAUW4TU4JKF7JE7MM7TOCUI74AUDBJNDZSY",
+    "members": [
+      "GALCXDVCFGVMWETDBMP7ST26KCBVGHKCDXTVQPX2FPNPMMOSKNFCZJPG",
+      "GBQ6EY2S7WPH4Q7D63QIXLZYAT7FSTV354WYROJS23YMG2X4URQWVD3Q",
+      "GDXT7WYPKVPDFRKVSBTVTPK6EVJUUI2ODFHXO6BHOVKLITF6QNQHVK6G"
+    ],
+    "contributionXlm": 10,
+    "threshold": 3,
+    "rotation": [
+      "GALCXDVCFGVMWETDBMP7ST26KCBVGHKCDXTVQPX2FPNPMMOSKNFCZJPG",
+      "GBQ6EY2S7WPH4Q7D63QIXLZYAT7FSTV354WYROJS23YMG2X4URQWVD3Q",
+      "GDXT7WYPKVPDFRKVSBTVTPK6EVJUUI2ODFHXO6BHOVKLITF6QNQHVK6G"
+    ],
+    "txs": {
+      "create": "4cf43afa236a3364bf6989ab50f91d31116869d5b22dad6d78ca663f50d40405",
+      "lock": "923a59539f78505f137edae85e2dcfefd363a4903b2d889a97581e51fb5b1a9e"
+    }
+  },
+  "inviteCode": "arisan1.eyJ2IjoxLCJuYW1lIjoiQXJpc2FuUlQwNSIsImVzY3JvdyI6IkdCNE5PS0VDR1U1WFRLMjdWU0JLRFNLNFpaTFBRMjY2NjRONkVKWlFIR1o1R0FEUURIQllYWFZHIiwib3JnYW5pemVyIjoiR0NWVDI1Q09OSkZHQ1gyNlI0RjQ3UUFVVzRUVTRKS0Y3SkU3TU03VE9DVUk3NEFVREJKTkRaU1kiLCJtZW1iZXJzIjpbIkdBTENYRFZDRkdWTVdFVERCTVA3U1QyNktDQlZHSEtDRFhUVlFQWDJGUE5QTU1PU0tORkNaSlBHIiwiR0JRNkVZMlM3V1BINFE3RDYzUUlYTFpZQVQ3RlNUVjM1NFdZUk9KUzIzWU1HMlg0VVJRV1ZEM1EiLCJHRFhUN1dZUEtWUERGUktWU0JUVlRQSzZFVkpVVUkyT0RGSFhPNkJIT1ZLTElURjZRTlFIVks2RyJdLCJyb3RhdGlvbiI6WyJHQUxDWERWQ0ZHVk1XRVREQk1QN1NUMjZLQ0JWR0hLQ0RYVFZRUFgyRlBOUE1NT1NLTkZDWkpQRyIsIkdCUTZFWTJTN1dQSDRRN0Q2M1FJWExaWUFUN0ZTVFYzNTRXWVJPSlMyM1lNRzJYNFVSUVdWRDNRIiwiR0RYVDdXWVBLVlBERlJLVlNCVFZUUEs2RVZKVVVJMk9ERkhYTzZCSE9WS0xJVEY2UU5RSFZLNkciXSwiY29udHJpYnV0aW9uWGxtIjoxMCwidGhyZXNob2xkIjozfQ",
+  "rounds": [
+    {
+      "round": 1,
+      "recipient": "GALCXDVCFGVMWETDBMP7ST26KCBVGHKCDXTVQPX2FPNPMMOSKNFCZJPG",
+      "recipientName": "sari",
+      "pot": 30,
+      "contribTxs": {
+        "sari": "d03b52251dbc9837c6b9b84c469437b2c0c5b7a8e1067cf1c342574f6bfedacf",
+        "budi": "b9e2bc0a81f9358a4414d1b4b104609e169fcd1a09f8b4bccb2e7cd1692374aa",
+        "rina": "4ffe2a397a2014cf2eead9015075cf75b43a02df8ffa1879e290f12e50c14df8"
+      },
+      "payoutTx": "a1ee906fd324806719c0dba87fdbdc6f5d7c7a06056e0400c49988b18b17d9e7"
+    },
+    {
+      "round": 2,
+      "recipient": "GBQ6EY2S7WPH4Q7D63QIXLZYAT7FSTV354WYROJS23YMG2X4URQWVD3Q",
+      "recipientName": "budi",
+      "pot": 30,
+      "contribTxs": {
+        "sari": "5ffba5c4fbb897b45f2cc9b20e6b9ae06f632684b517731ca241348aba91c12d",
+        "budi": "274252fe3633a4b6307ffc322f7b6f7614c5911d37c784714446473a77660acf",
+        "rina": "ecbe1b51bd3d80affd22b79048cca449bea28cca4c8f6b27f07696bcd6cc2329"
+      },
+      "payoutTx": "31fd6503cc554984398c56b8f0a9e872a2a09eb5d182ab24c0924eb7b7cae4a8"
+    },
+    {
+      "round": 3,
+      "recipient": "GDXT7WYPKVPDFRKVSBTVTPK6EVJUUI2ODFHXO6BHOVKLITF6QNQHVK6G",
+      "recipientName": "rina",
+      "pot": 30,
+      "contribTxs": {
+        "sari": "285ab156896a05538cbd7418811ada5df859c10b4cbf9cdfe50ec1a86ee011d9",
+        "budi": "974e86d1f098276fb98a1c8bf976c1e8c21c77da763408829199afb17a688eba",
+        "rina": "57747200c78394e473a8cbe82d8574e49df7367f75dac41d4491a3627bfcc351"
+      },
+      "payoutTx": "ecc3e8db4e2a04424b3de28267fe524fa2daa4e5cf752adeb321deabea88941e"
+    }
+  ],
+  "guardChecks": [
+    {
+      "label": "early payout",
+      "round": 1,
+      "rejected": true,
+      "reason": "round 1 is not fully funded: missing contributions from GALCXDVCFGVMWETDBMP7ST26KCBVGHKCDXTVQPX2FPNPMMOSKNFCZJPG, GBQ6EY2S7WPH4Q7D63QIXLZYAT7FSTV354WYROJS23YMG2X4URQWVD3Q, GDXT7WYPKVPDFRKVSBTVTPK6EVJUUI2ODFHXO6BHOVKLITF6QNQHVK6G (0/3 in)"
+    },
+    {
+      "label": "double payout",
+      "round": 1,
+      "rejected": true,
+      "reason": "round 1 already paid out (30 XLM to GALCXDVCFGVMWETDBMP7ST26KCBVGHKCDXTVQPX2FPNPMMOSKNFCZJPG, tx a1ee906fd324806719c0dba87fdbdc6f5d7c7a06056e0400c49988b18b17d9e7); refusing double payout"
+    },
+    {
+      "label": "round outside cycle",
+      "round": 4,
+      "rejected": true,
+      "reason": "round 4 is outside the cycle (1..3); each member receives the pot exactly once per cycle"
+    }
+  ],
+  "progress": {
+    "roundsTotal": 3,
+    "roundsPaid": 3,
+    "recipientsPaidInOrder": [
+      "GALCXDVCFGVMWETDBMP7ST26KCBVGHKCDXTVQPX2FPNPMMOSKNFCZJPG",
+      "GBQ6EY2S7WPH4Q7D63QIXLZYAT7FSTV354WYROJS23YMG2X4URQWVD3Q",
+      "GDXT7WYPKVPDFRKVSBTVTPK6EVJUUI2ODFHXO6BHOVKLITF6QNQHVK6G"
+    ],
+    "complete": true
+  }
+}

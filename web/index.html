@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arisan Stellar — Arisan Transparan di Stellar</title>
+<meta name="description" content="Arisan transparan di Stellar testnet dengan Musyawarah Mode: tukar giliran darurat atas persetujuan mayoritas, tanpa utang/bunga/denda, escrow multisig, buku kas publik.">
+<style>
+  body{font-family:system-ui,sans-serif;margin:0;background:#0b1020;color:#eef1ff}
+  main{max-width:760px;margin:0 auto;padding:24px 16px 64px}
+  h1{font-size:28px;margin:8px 0} .sub{color:#aab3d6}
+  .card{background:#151b33;border:1px solid #26305a;border-radius:14px;padding:16px;margin:16px 0}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  td,th{padding:8px 6px;border-bottom:1px solid #26305a;text-align:left;word-break:break-all}
+  a{color:#ffd166} .badge{background:#ffd166;color:#111;border-radius:999px;padding:2px 10px;font-weight:700;font-size:13px}
+  .badge.done{background:#7ee2a8}.badge.wait{background:#26305a;color:#aab3d6}
+  input,select{width:100%;padding:10px;border-radius:8px;border:1px solid #26305a;background:#0b1020;color:#eef1ff;box-sizing:border-box;margin:6px 0}
+  label{display:block;margin:8px 0}.consent{display:flex;gap:8px;align-items:center}.consent input{width:auto}
+  button{margin-top:10px;padding:10px 18px;border:0;border-radius:8px;background:#ffd166;font-weight:700;cursor:pointer}
+  code{word-break:break-all}.err{color:#ff9c9c}
+</style>
+</head>
+<body>
+<main>
+  <h1>🎉 Arisan Stellar</h1>
+  <p class="sub">Arisan digital transparan di Stellar testnet dengan <b>Musyawarah Mode</b>:
+  kebutuhan darurat diselesaikan dengan tukar giliran atas persetujuan mayoritas — tanpa utang,
+  tanpa bunga/denda, tanpa skor kredit. Pot disimpan di escrow multisig dan semua setoran &amp;
+  payout tercatat on-chain.</p>
+
+  <div class="card" id="group-card">
+    <h2 id="g-name">Memuat grup…</h2>
+    <p id="g-meta"></p>
+    <p>Giliran penerima: <span id="g-rotation"></span></p>
+    <p>Akun escrow:<br><code id="escrow">—</code></p>
+    <p>Saldo pot saat ini: <b id="pot">…</b> XLM</p>
+    <p>Link undangan grup ini (bagikan ke anggota):</p>
+    <input id="invite-link" readonly>
+    <button onclick="copyInvite()">Salin link undangan</button>
+    <p class="sub" id="join-help"></p>
+    <p><a id="sep7-link" href="#" rel="noopener">Bayar setoran via wallet (SEP-7, nominal+memo terisi otomatis)</a></p>
+    <button onclick="copyReminder()">Salin pengingat grup chat</button>
+    <p class="err" id="g-error"></p>
+  </div>
+
+  <div class="card" id="charter-card">
+    <h2>Akad grup (tertulis sebelum uang bergerak)</h2>
+    <p id="charter-text">—</p>
+    <p class="sub">Digest akad: <code id="charter-digest">—</code><br>
+    Urutan, nominal, tanggal, atau kebijakan berubah = digest berubah.</p>
+    <h3>Simulasi tukar giliran darurat (musyawarah)</h3>
+    <p class="sub">Pilih anggota yang butuh giliran lebih awal dan centang persetujuan.
+    Syarat: pemohon + penerima giliran ini + mayoritas anggota. Hasilnya pratinjau link
+    undangan baru; payout tetap butuh tanda tangan mayoritas escrow.</p>
+    <label>Pemohon <select id="swap-requester"></select></label>
+    <label>Alasan <select id="swap-reason">
+      <option value="medical">Medis</option><option value="school">Sekolah</option>
+      <option value="funeral">Duka</option><option value="livelihood">Modal usaha/nafkah</option>
+      <option value="other">Lainnya</option></select></label>
+    <div id="swap-consents"></div>
+    <button onclick="simulateSwap()">Cek persetujuan &amp; pratinjau</button>
+    <p id="swap-result" class="sub"></p>
+    <input id="swap-link" readonly placeholder="Link undangan hasil tukar giliran muncul di sini">
+  </div>
+
+  <div id="rounds"><div class="card">Memuat buku kas dari Horizon testnet…</div></div>
+
+  <div class="card">
+    <h2>Bukti siklus penuh (testnet)</h2>
+    <p class="sub">Grup demo terpisah sudah menyelesaikan 3 putaran penuh: 3 anggota × 10 XLM,
+    tiap anggota menerima pot 30 XLM tepat sekali, escrow multisig 3-of-4 (master key weight 0).
+    Grup di atas sengaja memakai demo putaran-1 agar simulator musyawarah tetap bisa dicoba.</p>
+    <p><a target="_blank" rel="noopener" href="https://stellar.expert/explorer/testnet/account/GB4NOKECGU5XTK27VSBKDSK4ZZLPQ26664N6EJZQHGZ5GADQDHBYXXVG">Lihat escrow siklus penuh di explorer</a></p>
+  </div>
+
+  <div class="card">
+    <h2>Cek grup lain</h2>
+    <input id="addr" placeholder="Alamat escrow (G…) atau kode/link undangan (arisan1.…)">
+    <button onclick="openOther()">Lihat buku kas</button>
+  </div>
+  <p class="sub">Dibangun untuk Stellar Hacks: Full Orbit · testnet, bukan uang sungguhan.
+  Link undangan hanya berisi parameter publik grup — bukan kunci rahasia, dan halaman ini tidak pernah meminta seed/private key.</p>
+</main>
+<script>
+const HORIZON = "https://horizon-testnet.stellar.org";
+// Demo group invite v2 with charter (round 1 paid on testnet, rounds 2-3
+// still open so the musyawarah swap simulator is live; see README).
+// A group shared via #invite=arisan1.<base64url> in the URL overrides this.
+const DEMO_INVITE = "arisan1.eyJ2IjoyLCJuYW1lIjoiQXJpc2FuUlQwNSIsImVzY3JvdyI6IkdESlVBVFI1TFZKRk42VFVVRUxETFdGM05GVzJKTFlMM0hTMkxIM1JYRENKR01RWDdMNkZaR05BIiwib3JnYW5pemVyIjoiR0NWVDI1Q09OSkZHQ1gyNlI0RjQ3UUFVVzRUVTRKS0Y3SkU3TU03VE9DVUk3NEFVREJKTkRaU1kiLCJtZW1iZXJzIjpbIkdBTENYRFZDRkdWTVdFVERCTVA3U1QyNktDQlZHSEtDRFhUVlFQWDJGUE5QTU1PU0tORkNaSlBHIiwiR0JRNkVZMlM3V1BINFE3RDYzUUlYTFpZQVQ3RlNUVjM1NFdZUk9KUzIzWU1HMlg0VVJRV1ZEM1EiLCJHRFhUN1dZUEtWUERGUktWU0JUVlRQSzZFVkpVVUkyT0RGSFhPNkJIT1ZLTElURjZRTlFIVks2RyJdLCJyb3RhdGlvbiI6WyJHQUxDWERWQ0ZHVk1XRVREQk1QN1NUMjZLQ0JWR0hLQ0RYVFZRUFgyRlBOUE1NT1NLTkZDWkpQRyIsIkdCUTZFWTJTN1dQSDRRN0Q2M1FJWExaWUFUN0ZTVFYzNTRXWVJPSlMyM1lNRzJYNFVSUVdWRDNRIiwiR0RYVDdXWVBLVlBERlJLVlNCVFZUUEs2RVZKVVVJMk9ERkhYTzZCSE9WS0xJVEY2UU5RSFZLNkciXSwiY29udHJpYnV0aW9uWGxtIjoxMCwidGhyZXNob2xkIjozLCJjaGFydGVyIjp7InN0YXJ0RGF0ZSI6IjIwMjYtMTItMTkiLCJpbnRlcnZhbERheXMiOjMwLCJncmFjZURheXMiOjMsImxhdGVQb2xpY3kiOiJyZW1pbmRlci1vbmx5Iiwic3dhcFBvbGljeSI6Im11c3lhd2FyYWgtbWFqb3JpdHkiLCJkZWZhdWx0UmVtZWR5IjoicGF1c2UtYW5kLW1lZGlhdGUifX0";
+const KEY_RE = /^G[A-Z2-7]{55}$/;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const short = a => a ? esc(a.slice(0,6)) + "…" + esc(a.slice(-4)) : "—";
+const fmt = n => Number.isFinite(Number(n)) ? String(Number(n)) : "?";
+const txLink = h => /^[0-9a-f]{64}$/i.test(h || "")
+  ? `<a target="_blank" rel="noopener" href="https://stellar.expert/explorer/testnet/tx/${h}">${h.slice(0,8)}…</a>` : "—";
+
+// --- Invite parsing/validation (mirrors src/invite.js) ---
+function decodeInvite(input){
+  let code = String(input || "").trim();
+  const m = /[#?&]invite=([^&\s]+)/.exec(code);
+  if (m) code = decodeURIComponent(m[1]);
+  if (!code.startsWith("arisan1.")) throw new Error("Kode undangan harus diawali arisan1.");
+  const b64 = code.slice(8).replace(/-/g,"+").replace(/_/g,"/");
+  let p;
+  try {
+    const bytes = Uint8Array.from(atob(b64 + "=".repeat((4 - b64.length % 4) % 4)), c => c.charCodeAt(0));
+    p = JSON.parse(new TextDecoder().decode(bytes));
+  } catch { throw new Error("Kode undangan rusak / bukan base64url JSON."); }
+  if (p.v !== 1 && p.v !== 2) throw new Error("Versi undangan tidak didukung.");
+  p.charter = { startDate:null, intervalDays:30, graceDays:3, latePolicy:"reminder-only",
+    swapPolicy:"musyawarah-majority", defaultRemedy:"pause-and-mediate", ...(p.charter || {}) };
+  if (p.charter.latePolicy !== "reminder-only") throw new Error("Kebijakan telat harus reminder-only (tanpa denda).");
+  if (!["musyawarah-majority","no-swaps"].includes(p.charter.swapPolicy)) throw new Error("Kebijakan tukar giliran tidak valid.");
+  if (typeof p.name !== "string" || !p.name || p.name.length > 64) throw new Error("Nama grup tidak valid.");
+  if (!KEY_RE.test(p.escrow) || !KEY_RE.test(p.organizer)) throw new Error("Alamat escrow/organizer tidak valid.");
+  if (!Array.isArray(p.members) || p.members.length < 2 || p.members.length > 20 ||
+      !p.members.every(k => KEY_RE.test(k)) || new Set(p.members).size !== p.members.length)
+    throw new Error("Daftar anggota tidak valid.");
+  if (!Array.isArray(p.rotation) || p.rotation.length !== p.members.length ||
+      new Set(p.rotation).size !== p.members.length || !p.rotation.every(k => p.members.includes(k)))
+    throw new Error("Urutan giliran harus memuat tiap anggota tepat sekali.");
+  if (typeof p.contributionXlm !== "number" || !(p.contributionXlm > 0)) throw new Error("Nominal setoran tidak valid.");
+  if (!Number.isInteger(p.threshold) || p.threshold < 1 || p.threshold > p.members.length + 1)
+    throw new Error("Threshold multisig tidak valid.");
+  return p;
+}
+function encodeInvite(g){
+  const bytes = new TextEncoder().encode(JSON.stringify({v:2, name:g.name, escrow:g.escrow,
+    organizer:g.organizer, members:g.members, rotation:g.rotation,
+    contributionXlm:g.contributionXlm, threshold:g.threshold, charter:g.charter}));
+  let bin = ""; bytes.forEach(b => bin += String.fromCharCode(b));
+  return "arisan1." + btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+
+// --- Round summarising (mirrors src/rounds.js) ---
+function summarize(entries, g){
+  const rounds = g.members.map((_, i) => ({ round:i+1, recipient:g.rotation[i],
+    pot:g.contributionXlm * g.members.length, contribs:[], paidBy:new Set(), totals:{}, payout:null }));
+  const other = [];
+  for (const e of entries){
+    const m = /^arisan:r(\d+):(contrib|payout)$/.exec(e.memo || "");
+    const r = m && rounds[Number(m[1]) - 1];
+    if (r && m[2] === "contrib" && e.to === g.escrow && g.members.includes(e.from)){
+      r.contribs.push(e);
+      r.totals[e.from] = (r.totals[e.from] || 0) + Number(e.amount);
+      if (r.totals[e.from] >= g.contributionXlm) r.paidBy.add(e.from);
+    } else if (r && m[2] === "payout" && e.from === g.escrow && !r.payout){
+      r.payout = e;
+    } else other.push(e);
+  }
+  for (const r of rounds)
+    r.status = r.payout ? "paid" : r.paidBy.size === g.members.length ? "ready" : "collecting";
+  return { rounds, other };
+}
+
+let currentGroup = null, currentRounds = [];
+const addDays = (iso, days) => { const d = new Date(iso + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0,10); };
+function scheduleFor(g, round){
+  if (!g.charter?.startDate) return null;
+  const due = addDays(g.charter.startDate, (round-1) * g.charter.intervalDays);
+  return { due, graceEnds: addDays(due, g.charter.graceDays) };
+}
+async function sha256(text){
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2,"0")).join("");
+}
+function sep7Uri(g, round){
+  const q = new URLSearchParams({ destination:g.escrow, amount:String(g.contributionXlm),
+    memo:`arisan:r${round}:contrib`, memo_type:"MEMO_TEXT", msg:`${g.name} putaran ${round}` });
+  return `web+stellar:pay?${q}`;
+}
+function reminderFor(g, r){
+  const s = scheduleFor(g, r.round);
+  const missing = g.members.filter(m => !r.paidBy.has(m)).map(m => m.slice(0,6)+"…"+m.slice(-4)).join(", ") || "-";
+  return [`Pengingat arisan ${g.name} putaran ${r.round} 🙏`,
+    `Setoran ${g.contributionXlm} XLM ke escrow dengan memo "arisan:r${r.round}:contrib".`,
+    s ? `Jatuh tempo ${s.due}, masa tenggang sampai ${s.graceEnds}, tanpa denda.` : "",
+    `Penerima pot putaran ini: ${r.recipient.slice(0,6)}…${r.recipient.slice(-4)}.`,
+    `Belum setor: ${missing}. Terima kasih sudah menjaga amanah bersama.`].filter(Boolean).join("\n");
+}
+function copyReminder(){
+  const next = currentRounds.find(r => r.status !== "paid");
+  if (!currentGroup || !next) return;
+  navigator.clipboard?.writeText(reminderFor(currentGroup, next));
+}
+function simulateSwap(){
+  const g = currentGroup, out = document.getElementById("swap-result");
+  const next = currentRounds.find(r => r.status !== "paid");
+  if (!g || g.viewOnly || !next) { out.textContent = "Tidak ada putaran aktif untuk ditukar."; return; }
+  const requester = document.getElementById("swap-requester").value;
+  const consents = [...document.querySelectorAll(".swap-consent:checked")].map(x => x.value);
+  const required = Math.floor(g.members.length/2) + 1;
+  const current = g.rotation[next.round-1];
+  if (requester === current) { out.textContent = "Pemohon sudah penerima putaran ini."; return; }
+  if (g.rotation.indexOf(requester) < next.round-1) { out.textContent = "Pemohon sudah menerima pot di putaran sebelumnya."; return; }
+  if (!consents.includes(requester) || !consents.includes(current) || consents.length < required) {
+    out.textContent = `Belum sah: perlu ${required} persetujuan termasuk pemohon dan penerima giliran ini; terkumpul ${consents.length}.`;
+    return;
+  }
+  const rotation = [...g.rotation];
+  const a = next.round-1, b = rotation.indexOf(requester);
+  [rotation[a], rotation[b]] = [rotation[b], rotation[a]];
+  const swapped = { ...g, rotation };
+  document.getElementById("swap-link").value =
+    location.origin + location.pathname + "#invite=" + encodeInvite(swapped);
+  out.textContent = `Sah secara musyawarah (${consents.length}/${g.members.length} setuju, alasan ${document.getElementById("swap-reason").value}). ` +
+    `Urutan baru: ${rotation.map(x => x.slice(0,6)+"…"+x.slice(-4)).join(" → ")}. Tanpa utang, tanpa fee. Bagikan link baru ini ke grup.`;
+}
+async function load(group){
+  currentGroup = group;
+  document.getElementById("g-error").textContent = "";
+  document.getElementById("g-name").textContent = "Grup: " + group.name;
+  document.getElementById("g-meta").innerHTML = group.viewOnly
+    ? "Mode lihat-saja dari alamat escrow — parameter grup (anggota/giliran) tidak diketahui tanpa link undangan."
+    : `${group.members.length} anggota × ${fmt(group.contributionXlm)} XLM per putaran · ` +
+      `pot ${fmt(group.contributionXlm * group.members.length)} XLM · escrow terkunci ` +
+      `<span class="badge">${group.threshold}-of-${group.members.length + 1} multisig</span>`;
+  document.getElementById("g-rotation").textContent = group.viewOnly ? "—"
+    : group.rotation.map(a => a.slice(0,6) + "…" + a.slice(-4)).join(" → ");
+  document.getElementById("escrow").textContent = group.escrow;
+  document.getElementById("invite-link").value = group.viewOnly ? ""
+    : location.origin + location.pathname + "#invite=" + encodeInvite(group);
+
+  const [acct, payments, txs] = await Promise.all([
+    fetch(`${HORIZON}/accounts/${group.escrow}`).then(r => r.json()),
+    fetch(`${HORIZON}/accounts/${group.escrow}/payments?order=asc&limit=200`).then(r => r.json()),
+    fetch(`${HORIZON}/accounts/${group.escrow}/transactions?order=asc&limit=200`).then(r => r.json()),
+  ]);
+  const native = (acct.balances || []).find(b => b.asset_type === "native");
+  document.getElementById("pot").textContent = native ? fmt(native.balance) : "?";
+  const memoByTx = new Map((txs._embedded?.records || [])
+    .map(t => [t.hash, t.memo_type === "text" ? t.memo : null]));
+  const entries = (payments._embedded?.records || [])
+    .filter(r => r.type === "payment" || r.type === "create_account")
+    .map(r => ({ tx:r.transaction_hash, from:r.from || r.funder, to:r.to || r.account,
+      amount:r.amount || r.starting_balance, memo:memoByTx.get(r.transaction_hash) ?? null, at:r.created_at }));
+  const { rounds, other } = summarize(entries, group);
+  currentRounds = rounds;
+
+  const next = rounds.find(r => r.status !== "paid");
+  const sep7 = document.getElementById("sep7-link");
+  if (!group.viewOnly && next) { sep7.href = sep7Uri(group, next.round); sep7.style.display = ""; }
+  else sep7.style.display = "none";
+  const c = group.charter || {};
+  document.getElementById("charter-text").textContent = group.viewOnly ? "—" :
+    `Setoran ${group.contributionXlm} XLM tiap ${c.intervalDays} hari` +
+    (c.startDate ? ` mulai ${c.startDate}` : " (tanggal mulai belum ditetapkan)") +
+    ` · masa tenggang ${c.graceDays} hari · telat: pengingat saja, tanpa denda` +
+    ` · tukar giliran darurat: persetujuan mayoritas · wanprestasi: jeda & mediasi grup.`;
+  if (!group.viewOnly) {
+    document.getElementById("charter-digest").textContent = await sha256(JSON.stringify({
+      name:group.name, escrow:group.escrow, members:group.members, rotation:group.rotation,
+      contributionXlm:group.contributionXlm, threshold:group.threshold, charter:group.charter }));
+    document.getElementById("swap-requester").innerHTML = group.members.map(m =>
+      `<option value="${esc(m)}">${short(m)}</option>`).join("");
+    document.getElementById("swap-requester").value = group.rotation[group.rotation.length - 1];
+    document.getElementById("swap-consents").innerHTML = group.members.map(m =>
+      `<label class="consent"><input type="checkbox" class="swap-consent" value="${esc(m)}"> Setuju — ${short(m)}</label>`).join("");
+  }
+  document.getElementById("join-help").textContent = group.viewOnly
+    ? "Untuk tampilan per putaran, buka grup lewat link undangannya."
+    : next
+    ? `Cara ikut/setor: kirim ${fmt(group.contributionXlm)} XLM dari wallet Stellar kamu ke alamat escrow di atas ` +
+      `dengan memo "arisan:r${next.round}:contrib" (putaran ${next.round}). Payout putaran ini untuk ` +
+      `${next.recipient.slice(0,6)}…${next.recipient.slice(-4)} setelah semua anggota setor.`
+    : "Siklus selesai: semua anggota sudah menerima pot tepat sekali.";
+
+  const statusBadge = r => r.status === "paid"
+    ? `<span class="badge done">Selesai · payout terkirim</span>`
+    : r.status === "ready" ? `<span class="badge">Siap payout</span>`
+    : `<span class="badge wait">Menunggu setoran ${r.paidBy.size}/${group.members.length}</span>`;
+  let html = rounds.map(r => `
+    <div class="card">
+      <h2>Putaran ${r.round} ${statusBadge(r)}</h2>
+      <p>Penerima pot: <code>${esc(r.recipient)}</code> · pot ${fmt(r.pot)} XLM
+      ${scheduleFor(group, r.round) ? `· jatuh tempo ${scheduleFor(group, r.round).due}, tenggang s.d. ${scheduleFor(group, r.round).graceEnds}, tanpa denda` : ""}</p>
+      <table><thead><tr><th>Jenis</th><th>Dari</th><th>Ke</th><th>XLM</th><th>Tx</th></tr></thead><tbody>
+      ${r.contribs.map(e => `<tr><td>Setoran masuk</td><td>${short(e.from)}</td><td>escrow</td><td>${fmt(e.amount)}</td><td>${txLink(e.tx)}</td></tr>`).join("")}
+      ${group.members.filter(m => !r.paidBy.has(m)).map(m =>
+        `<tr><td>Belum setor</td><td>${short(m)}</td><td>escrow</td><td>${fmt(group.contributionXlm)}</td><td>—</td></tr>`).join("")}
+      ${r.payout ? `<tr><td><b>Payout keluar</b></td><td>escrow</td><td>${short(r.payout.to)}</td><td><b>${fmt(r.payout.amount)}</b></td><td>${txLink(r.payout.tx)}</td></tr>` : ""}
+      </tbody></table>
+    </div>`).join("");
+  if (other.length) html += `<div class="card"><h2>Transaksi lain</h2>
+    <table><thead><tr><th>Memo</th><th>Dari</th><th>Ke</th><th>XLM</th><th>Tx</th></tr></thead><tbody>
+    ${other.map(e => `<tr><td>${esc(e.memo || "—")}</td><td>${short(e.from)}</td><td>${short(e.to)}</td><td>${fmt(e.amount)}</td><td>${txLink(e.tx)}</td></tr>`).join("")}
+    </tbody></table></div>`;
+  document.getElementById("rounds").innerHTML = html;
+}
+
+function copyInvite(){
+  const input = document.getElementById("invite-link");
+  input.select();
+  if (navigator.clipboard) navigator.clipboard.writeText(input.value);
+  else document.execCommand("copy");
+}
+function openOther(){
+  const v = document.getElementById("addr").value.trim();
+  try {
+    if (KEY_RE.test(v)) { // bare escrow address: view-only, unknown rotation
+      load({ name:"(alamat escrow)", escrow:v, organizer:v, members:[],
+             rotation:[], contributionXlm:0, threshold:1, viewOnly:true })
+        .catch(showError);
+      return;
+    }
+    const group = decodeInvite(v);
+    location.hash = "invite=" + encodeInvite(group);
+    load(group).catch(showError);
+  } catch (err) { showError(err); }
+}
+function showError(err){
+  document.getElementById("g-error").textContent = "Gagal memuat: " + err.message;
+}
+try {
+  const fromHash = /[#?&]invite=/.test(location.hash) ? location.hash : DEMO_INVITE;
+  load(decodeInvite(fromHash)).catch(showError);
+} catch (err) { showError(err); }
+</script>
+</body>
+</html>

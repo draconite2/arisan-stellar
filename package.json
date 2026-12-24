@@ -1,0 +1,29 @@
+{
+  "name": "arisan-stellar",
+  "version": "1.0.0",
+  "description": "Transparent Indonesian arisan (rotating savings) on Stellar testnet: Musyawarah Mode emergency turn swaps without debt, written charter, multisig escrow, memo-tracked rounds, invite links, SEP-7 payment requests.",
+  "main": "src/arisan.js",
+  "scripts": {
+    "demo": "node scripts/demo-round.js",
+    "demo:full": "node scripts/demo-full-cycle.js",
+    "test": "node --test"
+  },
+  "keywords": [
+    "stellar",
+    "arisan",
+    "rosca",
+    "rotating-savings",
+    "multisig",
+    "musyawarah",
+    "testnet"
+  ],
+  "author": "nomeclature (draconite2)",
+  "license": "ISC",
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  }
+}
