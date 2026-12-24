@@ -3,6 +3,12 @@
 **Musyawarah Mode: urgent need without debt.** Transparent rotating savings
 (arisan) on Stellar, built for Stellar Hacks: Full Orbit.
 
+### ▶ Live demo: https://draconite2.github.io/arisan-stellar/
+
+### 🔎 Full-cycle escrow on explorer: https://stellar.expert/explorer/testnet/account/GB4NOKECGU5XTK27VSBKDSK4ZZLPQ26664N6EJZQHGZ5GADQDHBYXXVG
+
+![Ledger and musyawarah swap simulator](docs/ledger-simulator.png)
+
 ## Proof first (Stellar testnet, already live)
 
 | | |
@@ -182,13 +188,13 @@ redirects to `web/` while preserving the `#invite=...` hash.
   contribution payment requests, paste-ready group-chat reminders, and a
   swap simulator + charter card on the ledger page. 15 unit tests passing;
   full-cycle Horizon state re-verified live (3 rounds paid, 30 XLM each).
-- 24 Dec 2026: submission package prepared (clean publish snapshot without
-  `.keys.json`/`node_modules`, secret-pattern scan clean, tests re-run,
-  Horizon full-cycle state re-verified). Planned URLs after Yusron approval:
-  repo `https://github.com/draconite2/arisan-stellar`, demo
-  `https://draconite2.github.io/arisan-stellar/` — neither is live yet.
-- Next: Yusron approval → create public repo + push + enable Pages →
-  verify live demo → DoraHacks submit 28–29 Dec 2026
+- 24 Dec 2026: **public repo + live demo published** —
+  repo https://github.com/draconite2/arisan-stellar ·
+  demo https://draconite2.github.io/arisan-stellar/ (ledger loads the
+  round-1 demo group from Horizon; charter, digest, SEP-7 link, reminder,
+  and swap simulator on the page). Clean package: no `.keys.json`, no
+  `node_modules`, no submission draft.
+- Next: DoraHacks submission 28–29 Dec 2026
   (deadline 30 Dec 2026 03:00 WIB). Demo video optional.
 
 Testnet only — no real funds.
