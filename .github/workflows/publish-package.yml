@@ -1,0 +1,52 @@
+name: Publish clean package
+on:
+  push:
+    paths:
+      - arisan-update.tgz
+      - .github/workflows/publish-package.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Unpack, verify clean, test, commit
+        run: |
+          set -euo pipefail
+          test -f arisan-update.tgz
+          mkdir -p /tmp/pkg
+          tar tzf arisan-update.tgz > /tmp/list.txt
+          cat /tmp/list.txt
+          if grep -E '(^|/)\.\.(/|$)|^/' /tmp/list.txt; then echo 'unsafe path in package'; exit 1; fi
+          if grep -Ei '(^|/)(SUBMISSION|node_modules)(/|$)|(^|/)\.keys[^/]*(/|$)|(^|/)\.env($|\.)|\.secret$|(^|/)[^/]*secret[^/]*$' /tmp/list.txt; then echo 'forbidden path in package'; exit 1; fi
+          tar xzf arisan-update.tgz -C /tmp/pkg
+          SRC=/tmp/pkg
+          if [ ! -f "$SRC/package.json" ]; then
+            inner=$(find /tmp/pkg -mindepth 1 -maxdepth 1 -type d | head -n 1)
+            if [ -n "$inner" ] && [ -f "$inner/package.json" ]; then SRC="$inner"; fi
+          fi
+          test -f "$SRC/package.json"
+          if find "$SRC" \( -name SUBMISSION -o -name node_modules -o -name '.keys*' -o -name '.env' -o -name '.env.*' -o -iname '*secret*' \) -print | grep .; then echo 'forbidden file in package'; exit 1; fi
+          if grep -rEl '\bS[A-Z2-7]{55}\b' "$SRC" --exclude-dir=.git; then echo 'possible Stellar secret key in package'; exit 1; fi
+          rsync -a --delete --exclude .git --exclude arisan-update.tgz --exclude .github/workflows/publish-package.yml --exclude .github/workflows/pages.yml "$SRC"/ ./
+          rm -f arisan-update.tgz .github/workflows/publish-package.yml
+          touch .gitignore
+          for p in 'SUBMISSION/' '.keys' '.keys.*' '.keys.json' 'node_modules/' '*.secret' '.env' '.env.*' '!.env.example'; do grep -qxF "$p" .gitignore || echo "$p" >> .gitignore; done
+          if [ -f package-lock.json ]; then npm ci --ignore-scripts; else npm install --ignore-scripts --no-audit --no-fund; fi
+          npm test
+          rm -rf node_modules
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if git ls-files | grep -Ei '(^|/)(SUBMISSION|node_modules)(/|$)|(^|/)\.keys[^/]*(/|$)|(^|/)\.env($|\.)|\.secret$|arisan-update\.tgz$|publish-package\.yml$'; then echo 'forbidden path staged'; exit 1; fi
+          git status --short
+          if git diff --cached --quiet; then echo 'no changes'; exit 0; fi
+          git commit -m 'Update Arisan Stellar clean package (winner-default, 27 tests)'
+          git push
