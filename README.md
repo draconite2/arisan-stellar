@@ -19,7 +19,7 @@
 | Create / lock txs | [create `4cf43afa236a3364bf6989ab50f91d31116869d5b22dad6d78ca663f50d40405`](https://stellar.expert/explorer/testnet/tx/4cf43afa236a3364bf6989ab50f91d31116869d5b22dad6d78ca663f50d40405) · [lock `923a59539f78505f137edae85e2dcfefd363a4903b2d889a97581e51fb5b1a9e`](https://stellar.expert/explorer/testnet/tx/923a59539f78505f137edae85e2dcfefd363a4903b2d889a97581e51fb5b1a9e) |
 | Payout txs | [r1 `a1ee906fd324806719c0dba87fdbdc6f5d7c7a06056e0400c49988b18b17d9e7`](https://stellar.expert/explorer/testnet/tx/a1ee906fd324806719c0dba87fdbdc6f5d7c7a06056e0400c49988b18b17d9e7) · [r2 `31fd6503cc554984398c56b8f0a9e872a2a09eb5d182ab24c0924eb7b7cae4a8`](https://stellar.expert/explorer/testnet/tx/31fd6503cc554984398c56b8f0a9e872a2a09eb5d182ab24c0924eb7b7cae4a8) · [r3 `ecc3e8db4e2a04424b3de28267fe524fa2daa4e5cf752adeb321deabea88941e`](https://stellar.expert/explorer/testnet/tx/ecc3e8db4e2a04424b3de28267fe524fa2daa4e5cf752adeb321deabea88941e) |
 | Guards verified live | Early payout, double payout, and out-of-cycle round all rejected before submission |
-| Tests | **24 unit tests passing** (`npm test`), including Musyawarah Mode |
+| Tests | **27 unit tests passing** (`npm test`), including Musyawarah Mode |
 | Explorer | https://stellar.expert/explorer/testnet/account/GB4NOKECGU5XTK27VSBKDSK4ZZLPQ26664N6EJZQHGZ5GADQDHBYXXVG |
 
 
@@ -34,7 +34,7 @@
    (`signSwapConsent` / `verifySwapConsents`, tested).
 3. Open the full-cycle escrow on the explorer: 3 rounds, each member
    received the 30 XLM pot exactly once, master key weight 0.
-4. Run `npm test` — 24 offline tests, including: unsigned payout XDR with
+4. Run `npm test` — 27 offline tests, including: unsigned payout XDR with
    unique-signer majority verification (duplicate/unknown/short signer
    sets rejected), signed-consent forgery/replay rejection, majority
    refund plan, payout-anomaly detection, Horizon pagination, and
@@ -51,7 +51,7 @@ Clone and run the complete judge demo with one command:
 git clone https://github.com/draconite2/arisan-stellar.git && cd arisan-stellar && npm ci && npm run demo:judge
 ```
 
-Expected result: 24 offline tests pass, then a fresh 3-member testnet
+Expected result: 27 offline tests pass, then a fresh 3-member testnet
 group completes all 3 rounds. The output prints a new escrow address,
 create/lock/payout tx hashes, three guard checks rejected, and
 `complete=true`. It writes local testnet keys to `.keys.json`
@@ -235,7 +235,7 @@ passkey smart accounts / sponsored fees) is roadmap, not a claim.
 
 ```bash
 npm install
-npm test          # 24 offline unit tests: rounds, guards, invite, Musyawarah Mode, signed consent, refund, pagination
+npm test          # 27 offline unit tests: rounds, guards, invite, Musyawarah Mode, signed consent, refund, pagination
 npm run demo      # funds testnet accounts, creates a group, runs round 1
 npm run demo:full # fresh group, full 3-round cycle + live guard checks
 ```
@@ -275,7 +275,7 @@ redirects to `web/` while preserving the `#invite=...` hash.
   v2 with SHA-256 digest, majority-consented emergency turn swaps (no debt,
   no fee), due-date/grace schedule with reminder-only late policy, SEP-7
   contribution payment requests, paste-ready group-chat reminders, and a
-  swap simulator + charter card on the ledger page. 24 unit tests passing;
+  swap simulator + charter card on the ledger page. 27 unit tests passing;
   full-cycle Horizon state re-verified live (3 rounds paid, 30 XLM each).
 - 24 Dec 2026: **public repo + live demo published** —
   repo https://github.com/draconite2/arisan-stellar ·
@@ -288,7 +288,7 @@ redirects to `web/` while preserving the `#invite=...` hash.
   ed25519-signed musyawarah consent, majority refund for stuck cycles,
   Horizon pagination, integer-stroop money, exact contribution top-ups,
   payout-anomaly surfacing (library + web), majority-threshold invite
-  validation. 24 unit tests passing.
+  validation. 27 unit tests passing.
 - Next: DoraHacks submission 27–28 Dec 2026
   (deadline 30 Dec 2026 03:00 WIB). Demo video optional.
 

@@ -125,6 +125,7 @@ export function summarizeRounds(entries, group) {
         r.contributions[m] = Number(stroopsToXlm(s));
         r.contributionStroopsBy[m] = s.toString();
       }
+      if (s > due) r.anomalies.push(`member ${m} over-contributed ${stroopsToXlm(s-due)} XLM in round ${r.round}; excess is not pot money and must be refunded/resolved`);
       total += s;
       const refunded = refundStroops[i].get(m) || 0n;
       if (refunded > 0n) r.refundedByMember[m] = Number(stroopsToXlm(refunded));
@@ -164,6 +165,7 @@ export function assertCanPayout(rounds, group, round) {
       `resolves the stuck cycle (a payout after a refund would double-spend contributions)`
     );
   }
+  if (r.anomalies.length > 0) throw new Error(`round ${round} has anomalies; refusing payout until resolved: ${r.anomalies.join("; ")}`);
   if (r.missing.length > 0) {
     throw new Error(
       `round ${round} is not fully funded: missing contributions from ` +

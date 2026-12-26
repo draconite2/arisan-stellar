@@ -31,6 +31,7 @@ export {
   applyEmergencySwap, roundSchedule, reminderText,
   swapConsentMessage, signSwapConsent, verifySwapConsents,
 } from "./musyawarah.js";
+export { assessDefaults, planDefaultRecovery, assertNoWinnerDefault } from "./default.js";
 export { contributionPaymentUri } from "./payment-request.js";
 export { xlmToStroops, stroopsToXlm } from "./money.js";
 

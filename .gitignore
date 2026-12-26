@@ -4,3 +4,8 @@ node_modules/
 .env.*
 *.log
 .DS_Store
+SUBMISSION/
+.keys
+.keys.*
+*.secret
+!.env.example
