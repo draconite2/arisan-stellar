@@ -76,6 +76,20 @@ Offline only: `npm ci && npm test`
   pagination to exhaustion for both payments and transactions.
 - **Float-round a contribution** — all comparisons are integer stroops;
   sub-stroop amounts are rejected, partial top-ups are exact.
+- **Win early, then disappear** — winner-default is detected from the
+  public ledger (`assessDefaults`): an early recipient who stops
+  contributing is recorded with the exact shortfall in stroops/XLM, no
+  interest and no fee. Further payout is blocked
+  (`assertNoWinnerDefault`) until the stuck round is mediated or
+  majority-refunded (`planDefaultRecovery`); majority consent is counted
+  without the defaulter's own vote, and the defaulter is excluded from
+  the next cycle until the exact shortfall is cured with the original
+  contribution memos. A late member who has not won yet is not a
+  winner-default. There is no collateral to slash — this is honest
+  containment, not a solved default.
+- **Over-contribute to inflate the pot** — excess contribution is a
+  ledger anomaly, not pot money; `assertCanPayout` refuses payout while
+  any anomaly (including over-contribution) is unresolved.
 
 ## Limits (honest)
 
@@ -88,9 +102,19 @@ Offline only: `npm ci && npm test`
   payout signatures; it is not an on-chain state transition, and the web
   simulator's checkboxes are unsigned simulation only.
 - A member who received early and then stops contributing cannot be
-  slashed — there is no collateral. The charter's remedy is
-  pause-and-mediate, plus majority refund of the stuck round; that is a
-  deliberate no-debt/no-collateral trade-off, not a solved default.
+  slashed — there is no collateral. The charter remedy is
+  pause-and-mediate plus majority refund of the stuck round, with
+  winner-default detection from the ledger (`assessDefaults` /
+  `planDefaultRecovery` / `assertNoWinnerDefault`, tested): payout is
+  paused/blocked while a winner-default is unmediated, the exact
+  shortfall is recorded with no interest/fee, majority consent is
+  counted without the defaulter's vote, and the defaulter is excluded
+  from the next cycle until the shortfall is cured with the original
+  contribution memos. A late member who has not received the pot yet is
+  not marked a winner-default. Payout is also blocked on ledger
+  anomalies, including over-contribution (excess is not pot money).
+  That is a deliberate no-debt/no-collateral trade-off — containment,
+  not a solved default.
 - No in-browser signing, fiat on/off-ramp, KYC, notifications service,
   yield, or credit scoring. Roadmap: Soroban escrow, passkey smart
   accounts, sponsored fees, SEP-24 anchor pilot, audit before real funds.
